@@ -145,7 +145,8 @@ class ChatViewModel @Inject constructor(
         if (targetIds.isEmpty()) return
 
         viewModelScope.launch {
-            chatRepository.markMessagesAsRead(targetIds)
+            // Błąd sieci cofa flagę w repozytorium; nie może wywrócić aplikacji.
+            runCatching { chatRepository.markMessagesAsRead(targetIds) }
         }
     }
 

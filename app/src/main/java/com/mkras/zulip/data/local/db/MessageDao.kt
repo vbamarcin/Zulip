@@ -31,6 +31,9 @@ interface MessageDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(messages: List<MessageEntity>)
 
+    @Query("SELECT id FROM messages WHERE isRead = 0")
+    suspend fun getUnreadIds(): List<Long>
+
     @Query("UPDATE messages SET isRead = :isRead WHERE id IN (:ids)")
     suspend fun updateReadFlags(ids: List<Long>, isRead: Boolean)
 

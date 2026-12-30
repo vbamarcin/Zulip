@@ -176,8 +176,7 @@ fun ChannelsScreen(
     }
     LaunchedEffect(uiState.selectedTopic?.key, uiState.messages.size) {
         if (uiState.selectedTopic != null && uiState.messages.isNotEmpty()) {
-            val recent = uiState.messages.takeLast(40).map { it.id }
-            onMessagesRendered(recent)
+            onMessagesRendered(uiState.messages.map { it.id })
         }
     }
 

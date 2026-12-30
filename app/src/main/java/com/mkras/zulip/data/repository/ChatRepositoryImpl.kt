@@ -9,7 +9,9 @@ import com.mkras.zulip.data.local.db.DirectMessageCandidateDao
 import com.mkras.zulip.data.local.db.MessageDao
 import com.mkras.zulip.data.local.db.StreamDao
 import com.mkras.zulip.data.local.entity.DirectMessageCandidateEntity
+import com.mkras.zulip.core.chat.staleUnreadIds
 import com.mkras.zulip.data.local.entity.MessageEntity
+import com.mkras.zulip.data.remote.api.ZulipApiService
 import com.mkras.zulip.domain.repository.ChatRepository
 import com.mkras.zulip.domain.repository.CustomEmoji
 import com.mkras.zulip.domain.repository.DirectMessageCandidate
@@ -79,6 +81,9 @@ class ChatRepositoryImpl @Inject constructor(
             credentials = BasicCredentials(auth.email, auth.apiKey)
         )
 
+        // Najpierw stan przeczytania, żeby błąd lub limit niżej go nie pominął.
+        runCatching { syncReadStateWithServer(service) }
+
         val response = service.getMessages(
             numBefore = 200,
             applyMarkdown = false
@@ -124,6 +129,29 @@ class ChatRepositoryImpl @Inject constructor(
         }.filterNotNull()
 
         messageDao.upsertAll(mapped)
+    }
+
+    /**
+     * Czyści lokalne "nieprzeczytane", których serwer już za takie nie uważa
+     * (przeczytane na innym urządzeniu, gdy aplikacja nie odbierała zdarzeń).
+     */
+    private suspend fun syncReadStateWithServer(service: ZulipApiService) {
+        // Migawka przed zapytaniem: wiadomości, które przyjdą w trakcie, zostają nietknięte.
+        val localUnread = messageDao.getUnreadIds()
+        if (localUnread.isEmpty()) return
+
+        val response = service.getMessages(
+            numBefore = 1000,
+            narrowJson = "[{\"operator\":\"is\",\"operand\":\"unread\"}]",
+            applyMarkdown = false
+        )
+        if (response.result != "success") return
+
+        staleUnreadIds(
+            localUnread = localUnread,
+            serverUnread = response.messages.map { it.id },
+            serverListComplete = response.foundOldest
+        ).chunked(500).forEach { messageDao.updateReadFlags(ids = it, isRead = true) }
     }
 
     override suspend fun resyncStarredMessages() {

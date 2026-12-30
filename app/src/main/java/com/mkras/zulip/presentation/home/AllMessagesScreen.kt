@@ -58,6 +58,15 @@ import io.noties.markwon.ext.tables.TablePlugin
 import io.noties.markwon.html.HtmlPlugin
 import io.noties.markwon.image.ImagesPlugin
 import io.noties.markwon.image.coil.CoilImagesPlugin
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.LaunchedEffect
 
 private val PanelCard     = Color(0xFF1A2B44)
 private val StrongText    = Color(0xFFEAF2FF)
@@ -76,6 +85,8 @@ fun AllMessagesScreen(
     compactMode: Boolean,
     serverUrl: String,
     imageAuthHeader: String? = null,
+    currentUserEmail: String = "",
+    onMessagesRead: (List<Long>) -> Unit = {},
     onMessageClick: (MessageEntity) -> Unit = {}
 ) {
     val orderedMessages = remember(messages) { messages.sortedByDescending { it.timestampSeconds } }
@@ -96,6 +107,41 @@ fun AllMessagesScreen(
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
     val showFab by remember { derivedStateOf { listState.firstVisibleItemIndex > 3 } }
+
+    // Nowe wiadomości z synchronizacji: trzymaj widok na dole, o ile użytkownik nie przewinął w górę.
+    var followNewest by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .collect { scrolling -> if (!scrolling) followNewest = !listState.canScrollBackward }
+    }
+    LaunchedEffect(orderedMessages.first().id) {
+        if (followNewest) listState.scrollToItem(0)
+    }
+
+    // Wiadomość widoczna na ekranie przez chwilę liczy się jako przeczytana.
+    val latestMessages by rememberUpdatedState(orderedMessages)
+    val latestOnMessagesRead by rememberUpdatedState(onMessagesRead)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(listState, lifecycleOwner, currentUserEmail) {
+        val sent = mutableSetOf<Long>()
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            snapshotFlow {
+                val visible = listState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? Long }.toSet()
+                latestMessages
+                    .filter {
+                        it.id in visible && !it.isRead &&
+                            !it.senderEmail.equals(currentUserEmail, ignoreCase = true)
+                    }
+                    .map { it.id }
+            }
+                .distinctUntilChanged()
+                .collectLatest { ids ->
+                    delay(700)
+                    val fresh = ids.filter(sent::add)
+                    if (fresh.isNotEmpty()) latestOnMessagesRead(fresh)
+                }
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
     LazyColumn(

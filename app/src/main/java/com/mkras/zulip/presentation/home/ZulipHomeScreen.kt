@@ -48,6 +48,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.Lifecycle
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -195,7 +199,7 @@ fun ZulipHomeScreen(
         }
     }
 
-    var selectedTab by rememberSaveable { mutableStateOf(0) }
+    var selectedTab by rememberSaveable { mutableStateOf(2) } // start: "Wszystkie"
     val screenWidthDp = LocalConfiguration.current.screenWidthDp
     val showBottomTabLabels = screenWidthDp >= 390
     val imageAuthHeader = rememberSharedImageAuthHeader()
@@ -293,6 +297,18 @@ fun ZulipHomeScreen(
         unreadByStream = unreadByStream,
         unreadByTopic = unreadByTopic
     )
+
+    // Resync po powrocie do aplikacji, niezależnie od otwartej zakładki.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                chatViewModel.resyncOnResume()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     LaunchedEffect(selectedTab) {
         if (selectedTab == 1) {
@@ -485,7 +501,6 @@ fun ZulipHomeScreen(
                         0 -> ChatScreen(
                             uiState = chatUiState,
                             onMessagesRendered = chatViewModel::onMessagesRendered,
-                            onResumeResync = chatViewModel::resyncOnResume,
                             onSelectConversation = chatViewModel::selectConversation,
                             onBackToList = chatViewModel::backToConversationList,
                             currentUserEmail = session.email,
@@ -682,6 +697,8 @@ fun ZulipHomeScreen(
                             compactMode = compactMode,
                             serverUrl = session.serverUrl,
                             imageAuthHeader = imageAuthHeader,
+                            currentUserEmail = session.email,
+                            onMessagesRead = chatViewModel::onMessagesRendered,
                             onMessageClick = { message ->
                                 if (message.messageType == "private") {
                                     selectedTab = 0

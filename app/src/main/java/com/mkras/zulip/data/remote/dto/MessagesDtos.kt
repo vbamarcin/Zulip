@@ -31,7 +31,8 @@ data class MessageReactionDto(
 data class MessagesResponseDto(
     @Json(name = "result") val result: String,
     @Json(name = "msg") val message: String,
-    @Json(name = "messages") val messages: List<MessageDto>
+    @Json(name = "messages") val messages: List<MessageDto>,
+    @Json(name = "found_oldest") val foundOldest: Boolean = false
 )
 
 @JsonClass(generateAdapter = true)

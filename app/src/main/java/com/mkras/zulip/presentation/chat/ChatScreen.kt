@@ -65,7 +65,6 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TextButton
 import android.widget.TextView
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -96,8 +95,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import android.text.method.LinkMovementMethod
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
@@ -132,7 +129,6 @@ private val IMAGE_EXT_REGEX = Regex(".*\\.(png|jpe?g|gif|webp|bmp|heic|heif|svg)
 fun ChatScreen(
     uiState: ChatUiState,
     onMessagesRendered: (List<Long>) -> Unit,
-    onResumeResync: () -> Unit,
     onSelectConversation: (String) -> Unit,
     onBackToList: () -> Unit,
     currentUserEmail: String,
@@ -165,8 +161,6 @@ fun ChatScreen(
     customEmojiByName: Map<String, String> = emptyMap(),
     customEmojis: List<EmojiHelper.CustomEmojiItem> = emptyList()
 ) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-
     LaunchedEffect(uiState.privateMessages.size, uiState.selectedConversationKey) {
         val key = uiState.selectedConversationKey ?: return@LaunchedEffect
         val ids = uiState.privateMessages
@@ -175,20 +169,6 @@ fun ChatScreen(
         if (ids.isNotEmpty()) {
             onMessagesRendered(ids)
         }
-    }
-
-    LaunchedEffect(Unit) {
-        onResumeResync()
-    }
-
-    DisposableEffect(lifecycleOwner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                onResumeResync()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val selectedKey = uiState.selectedConversationKey
