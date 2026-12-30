@@ -1,8 +1,16 @@
 # Releases
 
-latest_version: 1.7.8
-latest_apk: Zulip-v1.7.8.apk
-latest_url: https://github.com/vbamarcin/Zulip/raw/main/releases/Zulip-v1.7.8.apk
+latest_version: 1.8.1
+latest_apk: Zulip-v1.8.1.apk
+latest_url: https://github.com/vbamarcin/Zulip/raw/main/releases/Zulip-v1.8.1.apk
+
+## v1.8.1
+Zulip-v1.8.1.apk
+
+- **Nowy klucz podpisu: przed instalacją odinstaluj poprzednią wersję i zaloguj się ponownie.**
+- Licznik nieodczytanych kasuje się po przeczytaniu, także na ekranie „Wszystkie”.
+- Stan przeczytania synchronizuje się z serwerem przy starcie i powrocie do aplikacji.
+- Aplikacja otwiera się na ekranie „Wszystkie”.
 
 ## v1.7.8
 Zulip-v1.7.8.apk
